@@ -93,7 +93,7 @@ export default function App() {
         {/* 11. FAQ Section */}
         <FaqSection onCtaClick={scrollToOrderSection} />
 
-        {/* 12. Scalev Checkout Section (landing-page-baru) */}
+        {/* 12. Scalev Checkout Section (checkout-flow-baru) */}
         <ScalevCheckoutSection />
 
         {/* 13. Footer Section */}

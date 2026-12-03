@@ -3,84 +3,73 @@ import { ShieldCheck, Lock, Sparkles } from 'lucide-react';
 
 export const ScalevCheckoutSection: React.FC = () => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [iframeHeight, setIframeHeight] = useState<number>(680);
+  const [iframeHeight, setIframeHeight] = useState<number>(420);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
 
+    // Fallback: hide spinner after 3s even if onLoad/postMessage is slow
+    const loadingTimer = window.setTimeout(() => {
+      setIsLoading(false);
+    }, 3000);
+
     const resizeIframe = (height: number) => {
-      setIframeHeight(height);
+      if (!Number.isFinite(height) || height <= 0) return;
+      const nextHeight = Math.max(Math.ceil(height) + 16, 360);
+      setIframeHeight(nextHeight);
       if (iframe) {
-        iframe.style.height = `${height}px`;
+        iframe.style.height = `${nextHeight}px`;
       }
     };
 
-    const isUrl = (string: unknown) => {
-      if (typeof string !== 'string') return false;
+    const isUrl = (value: unknown): value is string => {
+      if (typeof value !== 'string') return false;
       try {
-        new URL(string);
-        return true;
+        const parsed = new URL(value);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
       } catch (_) {
         return false;
       }
     };
 
-    const isJSONObject = (string: unknown) => {
-      if (typeof string !== 'string') return false;
-      try {
-        const parsed = JSON.parse(string);
-        return typeof parsed === 'object' && parsed !== null;
-      } catch (e) {
-        return false;
+    const parseMessage = (data: unknown): { type?: string; height?: number } | null => {
+      if (typeof data === 'object' && data !== null) {
+        return data as { type?: string; height?: number };
       }
-    };
-
-    const isIframeSameOrigin = () => {
-      try {
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        return Boolean(doc);
-      } catch (e) {
-        return false;
+      if (typeof data === 'string') {
+        try {
+          const parsed = JSON.parse(data);
+          if (typeof parsed === 'object' && parsed !== null) {
+            return parsed as { type?: string; height?: number };
+          }
+        } catch (_) {
+          return null;
+        }
       }
+      return null;
     };
 
     const handleMessage = (e: MessageEvent) => {
       if (e.origin === 'https://pria-seratus-persen.myscalev.com') {
         if (isUrl(e.data)) {
           window.location.href = e.data;
+          return;
         }
-        if (isJSONObject(e.data) && !isIframeSameOrigin()) {
-          const message = JSON.parse(e.data);
-          if (message.type === 'resize' && message.height) {
-            resizeIframe(Number(message.height));
-            setIsLoading(false);
-          }
+        const message = parseMessage(e.data);
+        if (message && message.type === 'resize' && message.height) {
+          resizeIframe(Number(message.height));
+          setIsLoading(false);
         }
       }
     };
 
     window.addEventListener('message', handleMessage, false);
 
-    let observer: IntersectionObserver | null = null;
-    if ('IntersectionObserver' in window) {
-      observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            if (iframe && iframe.src) {
-              iframe.src = iframe.src;
-            }
-            observer?.disconnect();
-          }
-        });
-      });
-      observer.observe(iframe);
-    }
-
     return () => {
+      window.clearTimeout(loadingTimer);
       window.removeEventListener('message', handleMessage, false);
-      if (observer) observer.disconnect();
     };
   }, []);
 
@@ -101,9 +90,9 @@ export const ScalevCheckoutSection: React.FC = () => {
         </div>
 
         {/* Scalev Iframe Container */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-md overflow-hidden relative min-h-[500px]">
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-md overflow-hidden relative min-h-[380px]">
           {isLoading && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/90 z-10 space-y-2">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-white/85 z-10 space-y-2">
               <div className="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
               <p className="text-xs font-bold text-gray-600">Memuat formulir pemesanan Scalev...</p>
             </div>
@@ -112,18 +101,31 @@ export const ScalevCheckoutSection: React.FC = () => {
           <iframe
             id="myiframe"
             ref={iframeRef}
-            src="https://pria-seratus-persen.myscalev.com/landing-page-baru"
+            src="https://pria-seratus-persen.myscalev.com/checkout-flow-baru"
             width="100%"
+            allow="payment *; clipboard-write *"
             style={{
               height: `${iframeHeight}px`,
               border: 0,
-              minHeight: '520px',
+              minHeight: '380px',
               display: 'block',
               transition: 'height 0.2s ease',
             }}
             title="Formulir Checkout Scalev"
             onLoad={() => setIsLoading(false)}
           />
+        </div>
+
+        {/* Direct Fallback Link */}
+        <div className="text-center">
+          <a
+            href="https://pria-seratus-persen.myscalev.com/checkout-flow-baru"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700 underline underline-offset-2"
+          >
+            Formulir tidak muncul? Buka halaman pemesanan langsung ↗
+          </a>
         </div>
 
         {/* Trust Badges */}
